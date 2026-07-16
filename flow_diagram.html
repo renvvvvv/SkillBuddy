@@ -1,0 +1,1002 @@
+<!DOCTYPE html>
+<html lang="zh-CN">
+<head>
+<meta charset="UTF-8">
+<title>SkillBuddy · Process Blueprint №001</title>
+<link rel="preconnect" href="https://fonts.googleapis.com">
+<link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
+<link href="https://fonts.googleapis.com/css2?family=IBM+Plex+Mono:wght@300;400;500;600;700&family=IBM+Plex+Serif:wght@300;400;500;600;700&family=Cormorant+Garamond:wght@300;400;500;600;700&display=swap" rel="stylesheet">
+
+<style>
+:root {
+  /* Industrial Blueprint Palette */
+  --paper:    #f4ede0;        /* warm blueprint paper */
+  --paper-2:  #ebe1cf;
+  --ink:      #1a2238;        /* deep blueprint ink */
+  --ink-2:    #0e1424;
+  --ink-soft: #2c365a;
+  --rule:     #1a2238;
+  --accent:   #c2362f;        /* ruby red - critical callouts */
+  --accent-2: #b08020;        /* brass */
+  --grid:     rgba(26,34,56,0.08);
+}
+
+* { box-sizing: border-box; margin: 0; padding: 0; }
+
+body {
+  background: var(--paper);
+  color: var(--ink);
+  font-family: "IBM Plex Serif", Georgia, serif;
+  background-image:
+    /* Blueprint grid */
+    linear-gradient(var(--grid) 1px, transparent 1px),
+    linear-gradient(90deg, var(--grid) 1px, transparent 1px),
+    /* Heavy grid every 80px */
+    linear-gradient(rgba(26,34,56,0.18) 1px, transparent 1px),
+    linear-gradient(90deg, rgba(26,34,56,0.18) 1px, transparent 1px),
+    /* Paper noise */
+    radial-gradient(circle at 20% 30%, rgba(26,34,56,0.04) 0%, transparent 40%),
+    radial-gradient(circle at 80% 70%, rgba(194,54,47,0.05) 0%, transparent 35%);
+  background-size:
+    20px 20px, 20px 20px,
+    80px 80px, 80px 80px,
+    100% 100%, 100% 100%;
+  min-height: 100vh;
+  padding: 4rem 2rem 6rem;
+  line-height: 1.5;
+}
+
+/* ============ Header (Engineering Drawing Header) ============ */
+.drawing-header {
+  max-width: 1280px;
+  margin: 0 auto 3rem;
+  border: 2px solid var(--ink);
+  border-bottom: none;
+  display: grid;
+  grid-template-columns: 200px 1fr 200px;
+  align-items: stretch;
+  background: var(--paper-2);
+}
+.dh-cell {
+  padding: 1rem 1.2rem;
+  border-right: 1px solid var(--ink);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.06em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+}
+.dh-cell:last-child { border-right: none; }
+.dh-cell .lbl { display: block; font-size: 0.62rem; opacity: 0.6; margin-bottom: 0.3rem; }
+.dh-cell .val { font-weight: 600; font-size: 0.85rem; color: var(--ink); }
+.dh-title {
+  text-align: center;
+  padding: 1.2rem 1rem;
+  border-right: 1px solid var(--ink);
+}
+.dh-title h1 {
+  font-family: "Cormorant Garamond", serif;
+  font-weight: 500;
+  font-size: 2rem;
+  letter-spacing: -0.01em;
+  line-height: 1.1;
+}
+.dh-title .sub {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.7rem;
+  opacity: 0.6;
+  letter-spacing: 0.2em;
+  text-transform: uppercase;
+  margin-top: 0.3rem;
+}
+
+/* ============ Document Container ============ */
+.doc {
+  max-width: 1280px;
+  margin: 0 auto;
+  background: var(--paper);
+  border: 2px solid var(--ink);
+  padding: 3rem 3rem 5rem;
+  position: relative;
+}
+
+.doc::before {
+  content: "";
+  position: absolute;
+  inset: 8px;
+  border: 1px solid var(--ink);
+  pointer-events: none;
+  opacity: 0.4;
+}
+
+/* ============ Section Tabs (Mode Switcher) ============ */
+.mode-tabs {
+  display: flex;
+  gap: 0;
+  border: 1.5px solid var(--ink);
+  margin-bottom: 2.5rem;
+  background: var(--paper-2);
+}
+.mode-tab {
+  flex: 1;
+  padding: 0.9rem 1rem;
+  text-align: center;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  cursor: pointer;
+  border-right: 1.5px solid var(--ink);
+  transition: all 0.2s;
+  background: transparent;
+  color: var(--ink);
+  font-weight: 500;
+  position: relative;
+}
+.mode-tab:last-child { border-right: none; }
+.mode-tab:hover { background: var(--ink); color: var(--paper); }
+.mode-tab.active { background: var(--ink); color: var(--paper); }
+.mode-tab.active::after {
+  content: "▼";
+  position: absolute;
+  top: -22px; left: 50%;
+  transform: translateX(-50%);
+  color: var(--accent);
+  font-size: 1.2rem;
+}
+
+/* ============ Section Title ============ */
+.section-title {
+  display: flex;
+  align-items: baseline;
+  gap: 1rem;
+  margin-bottom: 2rem;
+  padding-bottom: 0.6rem;
+  border-bottom: 1.5px solid var(--ink);
+}
+.section-title .num {
+  font-family: "Cormorant Garamond", serif;
+  font-size: 3rem;
+  font-weight: 500;
+  font-style: italic;
+  line-height: 0.8;
+  color: var(--accent);
+}
+.section-title h2 {
+  font-family: "Cormorant Garamond", serif;
+  font-weight: 500;
+  font-size: 1.8rem;
+  letter-spacing: -0.015em;
+}
+.section-title .tag {
+  margin-left: auto;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--ink-soft);
+  padding: 0.3rem 0.7rem;
+  border: 1px solid var(--ink);
+}
+
+/* ============ Mode 1: HIGH-LEVEL (9-Stage Pipeline) ============ */
+.pipeline {
+  display: grid;
+  grid-template-columns: 1fr 80px 1fr 80px 1fr;
+  gap: 0;
+  align-items: stretch;
+  margin-bottom: 4rem;
+}
+.stage {
+  border: 2px solid var(--ink);
+  padding: 1.3rem 1.1rem;
+  background: var(--paper);
+  cursor: pointer;
+  transition: all 0.25s;
+  position: relative;
+  min-height: 140px;
+  display: flex;
+  flex-direction: column;
+}
+.stage:hover {
+  background: var(--paper-2);
+  transform: translateY(-2px);
+}
+.stage.active {
+  background: var(--ink);
+  color: var(--paper);
+}
+.stage.active .stage-num { color: var(--accent); }
+.stage.active .stage-name { color: var(--paper); }
+
+.stage-num {
+  font-family: "Cormorant Garamond", serif;
+  font-size: 2.2rem;
+  font-style: italic;
+  font-weight: 500;
+  color: var(--accent);
+  line-height: 1;
+  margin-bottom: 0.5rem;
+}
+.stage-name {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.78rem;
+  font-weight: 600;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  color: var(--ink);
+  margin-bottom: 0.5rem;
+}
+.stage-desc {
+  font-family: "IBM Plex Serif", serif;
+  font-size: 0.82rem;
+  line-height: 1.4;
+  opacity: 0.8;
+  margin-top: auto;
+}
+
+.arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 1.3rem;
+  color: var(--ink);
+  position: relative;
+}
+.arrow svg { width: 60px; height: 40px; }
+.arrow svg path {
+  fill: none;
+  stroke: var(--ink);
+  stroke-width: 1.6;
+  marker-end: url(#arrowhead);
+}
+
+/* ============ Detail Panel (Side Sheet) ============ */
+.detail-panel {
+  margin-top: 2rem;
+  border: 1.5px solid var(--ink);
+  background: var(--paper-2);
+  padding: 2rem;
+  min-height: 200px;
+  position: relative;
+}
+.detail-panel::before {
+  content: "DETAIL SHEET";
+  position: absolute;
+  top: -10px; left: 20px;
+  background: var(--paper);
+  padding: 0 0.5rem;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.25em;
+  color: var(--accent);
+  font-weight: 600;
+}
+.dp-grid {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 1.5rem;
+  align-items: start;
+}
+.dp-illustration {
+  border: 1.5px dashed var(--ink);
+  height: 160px;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "Cormorant Garamond", serif;
+  font-size: 3rem;
+  font-style: italic;
+  color: var(--accent);
+  position: relative;
+}
+.dp-illustration::after {
+  content: attr(data-num);
+  position: absolute;
+  top: 4px; right: 6px;
+  font-family: "IBM Plex Mono", monospace;
+  font-style: normal;
+  font-size: 0.7rem;
+  color: var(--ink);
+  letter-spacing: 0.1em;
+}
+.dp-content h3 {
+  font-family: "Cormorant Garamond", serif;
+  font-weight: 500;
+  font-size: 1.6rem;
+  margin-bottom: 0.6rem;
+  letter-spacing: -0.01em;
+}
+.dp-content .meta {
+  display: flex;
+  gap: 0.8rem;
+  flex-wrap: wrap;
+  margin-bottom: 1rem;
+}
+.dp-chip {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.65rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  padding: 0.25rem 0.65rem;
+  border: 1px solid var(--ink);
+}
+.dp-list {
+  list-style: none;
+  padding-left: 1.2rem;
+}
+.dp-list li {
+  position: relative;
+  padding: 0.3rem 0;
+  font-size: 0.92rem;
+}
+.dp-list li::before {
+  content: "▸";
+  position: absolute;
+  left: -1.2rem;
+  color: var(--accent);
+}
+
+/* ============ Mode 2: 6 Middleware ============== */
+.mw-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: 1.2rem;
+  margin-bottom: 3rem;
+}
+.mw-card {
+  border: 1.5px solid var(--ink);
+  padding: 1.4rem 1.5rem;
+  background: var(--paper);
+  position: relative;
+  cursor: pointer;
+  transition: all 0.25s;
+}
+.mw-card:hover {
+  background: var(--ink);
+  color: var(--paper);
+}
+.mw-card:hover .mw-tag, .mw-card:hover .mw-tag::before { color: var(--accent); }
+.mw-num {
+  position: absolute;
+  top: 10px; right: 14px;
+  font-family: "Cormorant Garamond", serif;
+  font-size: 2.2rem;
+  font-style: italic;
+  font-weight: 500;
+  color: var(--accent);
+  line-height: 0.8;
+}
+.mw-tag {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.72rem;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  margin-bottom: 0.4rem;
+  font-weight: 600;
+}
+.mw-tag::before {
+  content: "■";
+  color: var(--accent);
+  margin-right: 0.4rem;
+}
+.mw-name {
+  font-family: "Cormorant Garamond", serif;
+  font-weight: 500;
+  font-size: 1.35rem;
+  margin-bottom: 0.5rem;
+}
+.mw-desc {
+  font-size: 0.88rem;
+  opacity: 0.75;
+  line-height: 1.45;
+}
+
+/* ============ Mode 3: Emotion Fallback (3-tier Waterfall) ============ */
+.waterfall {
+  display: flex;
+  flex-direction: column;
+  gap: 0;
+  margin-bottom: 3rem;
+}
+.wf-row {
+  display: grid;
+  grid-template-columns: 80px 1fr 80px 1fr;
+  align-items: center;
+  border: 1.5px solid var(--ink);
+  border-bottom: none;
+  position: relative;
+}
+.wf-row:last-child { border-bottom: 1.5px solid var(--ink); }
+.wf-row.wf-active {
+  background: var(--ink);
+  color: var(--paper);
+}
+.wf-tier {
+  padding: 1.4rem 1.2rem;
+  border-right: 1.5px solid var(--ink);
+  text-align: center;
+}
+.wf-tier .tnum {
+  font-family: "Cormorant Garamond", serif;
+  font-size: 2.5rem;
+  font-style: italic;
+  font-weight: 500;
+  color: var(--accent);
+  display: block;
+  line-height: 1;
+}
+.wf-tier .tlbl {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.68rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  margin-top: 0.4rem;
+}
+.wf-arrow {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 1.5rem;
+  color: var(--accent);
+  border-right: 1.5px solid var(--ink);
+}
+.wf-detail {
+  padding: 1.4rem 1.2rem;
+}
+.wf-detail .wt-name {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.85rem;
+  font-weight: 600;
+  margin-bottom: 0.4rem;
+}
+.wf-detail .wt-spec {
+  font-size: 0.85rem;
+  opacity: 0.75;
+  line-height: 1.4;
+}
+.wf-fail {
+  position: absolute;
+  right: 12px; top: 50%;
+  transform: translateY(-50%);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.6rem;
+  color: var(--accent);
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  text-align: right;
+  line-height: 1.2;
+  pointer-events: none;
+  background: var(--paper);
+  padding: 0.2rem 0.4rem;
+  border: 1px solid var(--accent);
+}
+.wf-row.wf-active .wf-fail { background: var(--ink); color: var(--accent); }
+
+/* ============ Cron Strip ============== */
+.cron-strip {
+  border: 1.5px solid var(--ink);
+  padding: 1.2rem 1.5rem;
+  display: grid;
+  grid-template-columns: repeat(4, 1fr);
+  gap: 1rem;
+  background: var(--paper-2);
+  position: relative;
+}
+.cron-strip::before {
+  content: "AUTO-SUMMARY CRON · DÆMON THREAD";
+  position: absolute;
+  top: -10px; left: 20px;
+  background: var(--paper);
+  padding: 0 0.5rem;
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.62rem;
+  letter-spacing: 0.25em;
+  color: var(--accent);
+  font-weight: 600;
+}
+.cron-cell {
+  text-align: center;
+  padding: 0.6rem;
+  border-right: 1px dashed var(--ink);
+}
+.cron-cell:last-child { border-right: none; }
+.cron-cell .cfreq {
+  font-family: "Cormorant Garamond", serif;
+  font-size: 1.6rem;
+  font-style: italic;
+  font-weight: 500;
+  color: var(--accent);
+  display: block;
+}
+.cron-cell .ctime {
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.7rem;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  margin-top: 0.3rem;
+  color: var(--ink);
+}
+.cron-cell .crole {
+  font-size: 0.78rem;
+  opacity: 0.7;
+  margin-top: 0.4rem;
+  font-style: italic;
+}
+
+/* ============ Footer ============== */
+.doc-footer {
+  margin-top: 4rem;
+  padding-top: 1.5rem;
+  border-top: 1.5px solid var(--ink);
+  display: grid;
+  grid-template-columns: 1fr auto;
+  align-items: end;
+  gap: 2rem;
+}
+.foot-note {
+  font-family: "Cormorant Garamond", serif;
+  font-style: italic;
+  color: var(--ink-soft);
+  font-size: 1.05rem;
+  max-width: 600px;
+}
+.foot-stamp {
+  text-align: center;
+  border: 2px solid var(--accent);
+  padding: 0.8rem 1.2rem;
+  color: var(--accent);
+  font-family: "IBM Plex Mono", monospace;
+  font-size: 0.75rem;
+  letter-spacing: 0.15em;
+  text-transform: uppercase;
+  transform: rotate(-3deg);
+  line-height: 1.4;
+  font-weight: 600;
+  position: relative;
+}
+.foot-stamp::after {
+  content: "";
+  position: absolute;
+  inset: 4px;
+  border: 1px dashed var(--accent);
+  pointer-events: none;
+}
+
+/* ============ Animations ============== */
+@keyframes drawIn {
+  from { stroke-dashoffset: 120; opacity: 0; }
+  to { stroke-dashoffset: 0; opacity: 1; }
+}
+.pulse {
+  animation: pulse-anim 2s ease-in-out infinite;
+}
+@keyframes pulse-anim {
+  0%, 100% { opacity: 1; }
+  50% { opacity: 0.4; }
+}
+
+/* Mode toggle behavior */
+.mode-panel { display: none; }
+.mode-panel.active { display: block; animation: fade-up 0.4s ease both; }
+@keyframes fade-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to { opacity: 1; transform: translateY(0); }
+}
+
+/* Selection in detail */
+.dp-active-line {
+  position: relative;
+  border-left: 3px solid var(--accent);
+  background: var(--paper-2);
+  padding: 0.4rem 0.8rem;
+  margin: 0.4rem 0;
+  font-size: 0.88rem;
+}
+.dp-active-line::after {
+  content: "●";
+  position: absolute;
+  right: 12px; top: 50%;
+  transform: translateY(-50%);
+  color: var(--accent);
+  animation: pulse-anim 2s ease-in-out infinite;
+}
+</style>
+</head>
+<body>
+
+<!-- ============ HEADER ============ -->
+<div class="drawing-header">
+  <div class="dh-cell">
+    <span class="lbl">Document</span>
+    <span class="val">№ 001 · REV.01</span>
+  </div>
+  <div class="dh-title">
+    <h1>SkillBuddy Process Blueprint</h1>
+    <div class="sub">9-Swimlane Orchestration · 6-Middleware Stack</div>
+  </div>
+  <div class="dh-cell">
+    <span class="lbl">Sheet 1 / 1</span>
+    <span class="val" style="color: var(--accent);">CONFIDENTIAL</span>
+  </div>
+</div>
+
+<!-- ============ DOCUMENT ============ -->
+<div class="doc">
+
+  <!-- Mode Tabs -->
+  <div class="mode-tabs">
+    <button class="mode-tab active" data-mode="overview">01 · Overview</button>
+    <button class="mode-tab" data-mode="middleware">02 · 6 Middlewares</button>
+    <button class="mode-tab" data-mode="fallback">03 · Emotion Fallback</button>
+    <button class="mode-tab" data-mode="cron">04 · Auto-Summary</button>
+  </div>
+
+  <!-- ========== MODE 1: OVERVIEW (9 泳道) ========== -->
+  <div class="mode-panel active" id="mode-overview">
+
+    <div class="section-title">
+      <span class="num">01</span>
+      <h2>Nine Swimlanes · End-to-End Pipeline</h2>
+      <span class="tag">overview</span>
+    </div>
+
+    <p style="margin-bottom:1.8rem; color: var(--ink-soft); font-style: italic;">
+      Click any stage to reveal implementation details. Flow direction: <strong>START → END</strong>.
+    </p>
+
+    <div class="pipeline" id="pipeline"></div>
+
+    <div class="detail-panel" id="detail-panel">
+      <div class="dp-grid">
+        <div class="dp-illustration" data-num="№ 01">①</div>
+        <div class="dp-content" id="dp-content">
+          <h3>Click a stage</h3>
+          <div class="meta">
+            <span class="dp-chip" style="background: var(--accent); color: var(--paper);">Hint</span>
+          </div>
+          <p>Select any of the 9 stages above to inspect its Python implementation, runtime contract, and downstream effects.</p>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========== MODE 2: 6 MIDDLEWARES ========== -->
+  <div class="mode-panel" id="mode-middleware">
+
+    <div class="section-title">
+      <span class="num">02</span>
+      <h2>Six Middlewares · The Harness Layer</h2>
+      <span class="tag">middleware</span>
+    </div>
+
+    <p style="margin-bottom:1.8rem; color: var(--ink-soft); font-style: italic;">
+      Each middleware wraps the ReAct agent and executes in declared order. Hover to invert.
+    </p>
+
+    <div class="mw-grid">
+      <div class="mw-card">
+        <span class="mw-num">M1</span>
+        <div class="mw-tag">@before_agent</div>
+        <div class="mw-name">Soul-Aware Guardrail</div>
+        <div class="mw-desc">Rejects abusive input ("滚", "傻逼", "废物"). Sets <code>jump_to="end"</code> on hit.</div>
+      </div>
+      <div class="mw-card">
+        <span class="mw-num">M2</span>
+        <div class="mw-tag">@before_model</div>
+        <div class="mw-name">PII Masker</div>
+        <div class="mw-desc">Regex-masks ID numbers, phone, email before they reach the LLM. Last message only.</div>
+      </div>
+      <div class="mw-card">
+        <span class="mw-num">M3</span>
+        <div class="mw-tag">@wrap_model_call</div>
+        <div class="mw-name">Emotion-Aware Router</div>
+        <div class="mw-desc">Keyword-scans last user msg; injects "consider handoff" system hint on aggressive tone.</div>
+      </div>
+      <div class="mw-card">
+        <span class="mw-num">M4</span>
+        <div class="mw-tag">@before_model</div>
+        <div class="mw-name">Soul Injector</div>
+        <div class="mw-desc">Resolves persona, rewrites the first SystemMessage with the active Soul prompt + emotion hint.</div>
+      </div>
+      <div class="mw-card">
+        <span class="mw-num">M5</span>
+        <div class="mw-tag">@wrap_model_call</div>
+        <div class="mw-name">Model Router</div>
+        <div class="mw-desc">msg_count &gt; 5 → qwen3-coder-plus (fast). Else → qwen3-max (deep).</div>
+      </div>
+      <div class="mw-card">
+        <span class="mw-num">M6</span>
+        <div class="mw-tag">@before_agent</div>
+        <div class="mw-name">Loop Governor</div>
+        <div class="mw-desc">Hard ceiling LOOP_MAX_STEPS × 2 messages. Jumps to end with graceful handoff offer.</div>
+      </div>
+    </div>
+
+    <div class="detail-panel">
+      <div class="dp-grid">
+        <div class="dp-illustration" style="font-size: 1.6rem; font-style: normal; line-height: 1.2;">
+          <div style="text-align:center;">
+            <div style="font-family:'IBM Plex Mono',monospace; font-size:0.7rem; letter-spacing:0.2em; opacity:0.6;">CALL ORDER</div>
+            <div>M1 → M6</div>
+            <div style="font-size:0.7rem; margin-top:0.5rem; opacity:0.7;">↓</div>
+            <div>M2 → M4</div>
+            <div style="font-size:0.7rem; margin-top:0.5rem; opacity:0.7;">↓</div>
+            <div>M3 → M5</div>
+          </div>
+        </div>
+        <div class="dp-content">
+          <h3>Middleware Pipeline Order</h3>
+          <div class="meta">
+            <span class="dp-chip">defined in middleware/pipeline.py</span>
+          </div>
+          <ul class="dp-list">
+            <li><strong>@before_agent</strong> hooks fire once per invocation · M1 guardrail first, M6 loop cap last</li>
+            <li><strong>@before_model</strong> hooks fire before each model call · M2 PII scrub, then M4 soul inject (replaces SystemMessage)</li>
+            <li><strong>@wrap_model_call</strong> hooks bracket the actual LLM call · M3 emotion hint, then M5 model router (override swap to fast model)</li>
+            <li>Order matters: PII must be masked <em>before</em> persona injection so the soul prompt never leaks raw ID numbers</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========== MODE 3: EMOTION FALLBACK ========== -->
+  <div class="mode-panel" id="mode-fallback">
+
+    <div class="section-title">
+      <span class="num">03</span>
+      <h2>Emotion Cascade · Three-Tier Fallback</h2>
+      <span class="tag">fallback</span>
+    </div>
+
+    <p style="margin-bottom:1.8rem; color: var(--ink-soft); font-style: italic;">
+      External 7-class → SkillBuddy 5-class → persisted with TTL=1h. Each tier never breaks the chain.
+    </p>
+
+    <div class="waterfall">
+      <div class="wf-row wf-active">
+        <div class="wf-tier"><span class="tnum">L1</span><span class="tlbl">Tier</span></div>
+        <div class="wf-arrow">→</div>
+        <div class="wf-detail">
+          <div class="wt-name">External 7-Class API</div>
+          <div class="wt-spec">POST <code>/api/v1/predict</code> with <code>X-API-Key</code>. Returns label ∈ {happy, angry, sad, fear, disgust, surprise, neutral}. 5s timeout.</div>
+        </div>
+        <div class="wf-fail">fail ↓</div>
+      </div>
+      <div class="wf-row">
+        <div class="wf-tier"><span class="tnum">L2</span><span class="tlbl">Tier</span></div>
+        <div class="wf-arrow">→</div>
+        <div class="wf-detail">
+          <div class="wt-name">Local Keyword Rule</div>
+          <div class="wt-spec">In-process regex: frustrated {气死,崩溃,投诉} · urgent {紧急,立刻} · confused {不懂,失望,担心} · happy {谢谢,给力}.</div>
+        </div>
+        <div class="wf-fail">no hit ↓</div>
+      </div>
+      <div class="wf-row">
+        <div class="wf-tier"><span class="tnum">L3</span><span class="tlbl">Tier</span></div>
+        <div class="wf-arrow">→</div>
+        <div class="wf-detail">
+          <div class="wt-name">Default Neutral</div>
+          <div class="wt-spec"><code>{"emotion":"neutral","confidence":0.5,"method":"fallback-neutral"}</code>. Never raises; safe worst-case.</div>
+        </div>
+        <div class="wf-fail">persist</div>
+      </div>
+    </div>
+
+    <!-- Mapping Table -->
+    <div style="margin-bottom: 3rem;">
+      <div class="section-title" style="margin-top:1rem;">
+        <span class="num" style="font-size:1.8rem;">7→5</span>
+        <h2 style="font-size:1.3rem;">External → Internal Class Mapping</h2>
+        <span class="tag">mapping</span>
+      </div>
+      <table style="width:100%; border-collapse: collapse; font-family:'IBM Plex Mono',monospace; font-size:0.85rem;">
+        <thead>
+          <tr style="border-bottom: 1.5px solid var(--ink);">
+            <th style="padding: 0.6rem; text-align:left;">EXTERNAL 7</th>
+            <th style="padding: 0.6rem; text-align:center;">→</th>
+            <th style="padding: 0.6rem; text-align:left;">SKILLBUDDY 5</th>
+            <th style="padding: 0.6rem; text-align:left;">REASONING</th>
+          </tr>
+        </thead>
+        <tbody>
+          <tr style="border-bottom:1px dashed var(--ink);"><td style="padding:0.5rem;color:var(--accent);">angry · disgust</td><td style="text-align:center;">▶</td><td style="padding:0.5rem;font-weight:600;">frustrated</td><td style="padding:0.5rem;opacity:0.75;">discontent pooled</td></tr>
+          <tr style="border-bottom:1px dashed var(--ink);"><td style="padding:0.5rem;color:var(--accent);">sad · fear</td><td style="text-align:center;">▶</td><td style="padding:0.5rem;font-weight:600;">confused</td><td style="padding:0.5rem;opacity:0.75;">shifts to helplessness</td></tr>
+          <tr style="border-bottom:1px dashed var(--ink);"><td style="padding:0.5rem;color:var(--accent);">happy</td><td style="text-align:center;">▶</td><td style="padding:0.5rem;font-weight:600;">happy</td><td style="padding:0.5rem;opacity:0.75;">passthrough</td></tr>
+          <tr style="border-bottom:1px dashed var(--ink);"><td style="padding:0.5rem;color:var(--accent);">surprise</td><td style="text-align:center;">▶</td><td style="padding:0.5rem;font-weight:600;">urgent</td><td style="padding:0.5rem;opacity:0.75;">surprise → immediacy</td></tr>
+          <tr><td style="padding:0.5rem;color:var(--accent);">neutral</td><td style="text-align:center;">▶</td><td style="padding:0.5rem;font-weight:600;">neutral</td><td style="padding:0.5rem;opacity:0.75;">passthrough</td></tr>
+        </tbody>
+      </table>
+    </div>
+
+    <!-- TTL strip -->
+    <div class="cron-strip" style="grid-template-columns: 1fr 1fr 1fr;">
+      <div class="cron-cell">
+        <span class="cfreq">1h</span>
+        <span class="ctime">TTL Window</span>
+        <div class="crole">emotion_ts &lt; now-3600 ⇒ cleared on read</div>
+      </div>
+      <div class="cron-cell">
+        <span class="cfreq">7</span>
+        <span class="ctime">External Classes</span>
+        <div class="crole">angry, sad, fear, disgust, surprise, happy, neutral</div>
+      </div>
+      <div class="cron-cell">
+        <span class="cfreq">5</span>
+        <span class="ctime">Internal Classes</span>
+        <div class="crole">frustrated, urgent, confused, happy, neutral</div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ========== MODE 4: AUTO-SUMMARY CRON ========== -->
+  <div class="mode-panel" id="mode-cron">
+
+    <div class="section-title">
+      <span class="num">04</span>
+      <h2>Auto-Summary · Background Dæmon</h2>
+      <span class="tag">cron</span>
+    </div>
+
+    <p style="margin-bottom:1.8rem; color: var(--ink-soft); font-style: italic;">
+      Single Python daemon thread spawned by <code>start_cron()</code> at Streamlit boot. Uses <code>schedule</code> lib + time-checked mutex.
+    </p>
+
+    <div class="cron-strip" style="grid-template-columns: repeat(4, 1fr);">
+      <div class="cron-cell">
+        <span class="cfreq">5 min</span>
+        <span class="ctime">Incremental</span>
+        <div class="crole">summary_5min — checkpoint delta → <code>summaries/incremental.parquet</code></div>
+      </div>
+      <div class="cron-cell">
+        <span class="cfreq">02:00</span>
+        <span class="ctime">Daily</span>
+        <div class="crole">summary_daily — tickets + ratings + top questions</div>
+      </div>
+      <div class="cron-cell">
+        <span class="cfreq">Mon 03:00</span>
+        <span class="ctime">Weekly</span>
+        <div class="crole">summary_weekly — trend labels + persona shift</div>
+      </div>
+      <div class="cron-cell">
+        <span class="cfreq">1st 04:00</span>
+        <span class="ctime">Monthly</span>
+        <div class="crole">summary_monthly — audit report + loop reset</div>
+      </div>
+    </div>
+
+    <div class="detail-panel">
+      <div class="dp-grid">
+        <div class="dp-illustration" style="font-size:1.4rem;">
+          ⏱<br><span style="font-size:0.7rem;font-family:'IBM Plex Mono',monospace;letter-spacing:0.1em;opacity:0.6;">DAEMON</span>
+        </div>
+        <div class="dp-content">
+          <h3>Lifecycle Hook</h3>
+          <div class="meta">
+            <span class="dp-chip">cron/scheduler.py</span>
+            <span class="dp-chip">agent/self_summary.py</span>
+          </div>
+          <ul class="dp-list">
+            <li><strong>Bootstrap</strong> · <code>start_cron()</code> guarded by <code>st.session_state["cron_started"]</code>; fires once per Streamlit boot</li>
+            <li><strong>Loop</strong> · <code>while True: schedule.run_pending(); sleep(60)</code> inside a <code>threading.Thread(daemon=True)</code></li>
+            <li><strong>Backpressure</strong> · each fn runs under a <code>threading.Lock()</code>; skips tick if previous still running</li>
+            <li><strong>Persistence</strong> · outputs to <code>data/summaries/*.parquet</code> with monthly rotation</li>
+          </ul>
+        </div>
+      </div>
+    </div>
+
+  </div>
+
+  <!-- ============ FOOTER ============ -->
+  <div class="doc-footer">
+    <div class="foot-note">
+      "Sixteen souls. Two loops. One conversation."<br>
+      <span style="opacity:0.6; font-style:normal;">— SkillBuddy v1.1.0 · drawn at Try Cloudflare blueprint no.001</span>
+    </div>
+    <div class="foot-stamp">
+      APPROVED<br>
+      2026 · 07 · 10
+    </div>
+  </div>
+
+</div>
+
+<!-- SVG arrowhead defs -->
+<svg width="0" height="0" style="position:absolute;">
+  <defs>
+    <marker id="arrowhead" markerWidth="8" markerHeight="8" refX="7" refY="3.5" orient="auto">
+      <polygon points="0 0, 8 3.5, 0 7" fill="#1a2238" />
+    </marker>
+  </defs>
+</svg>
+
+<script>
+// ============ Data: 9 stages ============
+const STAGES = [
+  { num: "①", name: "User Session", desc: "Streamlit input — UI ↔ State", impl: "web_app.py", out: "HumanMessage into messages[]", next: "auth" },
+  { num: "②", name: "Auth", desc: "PyJWT HS256 verify token", impl: "graph/nodes.py::node_auth", out: "user_id, role or Err", next: "load_history" },
+  { num: "③", name: "Load History", desc: "Pull persona + emotion", impl: "node_load_history → LightweightStore.get", out: "persona dict, emotion dict", next: "recommend" },
+  { num: "④", name: "Recommend Qs", desc: "Top-3 hot questions", impl: "node_recommend_questions → get_hot_questions tool", out: "hot_questions[]", next: "rag" },
+  { num: "⑤", name: "RAG Lookup", desc: "L1/L2 cache → L3 external", impl: "node_rag_lookup (RAGCache)", out: "rag_hits[]", next: "emotion" },
+  { num: "⑥", name: "Emotion Detect", desc: "≥2 turns triggers 3-tier detect", impl: "node_emotion_detect → tools/emotion.py", out: "emotion dict + needs_human flag", next: "branch" },
+  { num: "⑦", name: "Agent (ReAct)", desc: "create_agent + 6 middlewares", impl: "nodes.py::build_agent_node", out: "AIMessage appended to messages[]", next: "end" },
+  { num: "⑧", name: "Escalate", desc: "Generate TKT + handoff msg", impl: "node_escalate → escalate_to_human tool", out: "AIMessage with ticket_id", next: "end" },
+  { num: "⑨", name: "Fallback", desc: "Warm close-off if no path hit", impl: "node_fallback (terminal)", out: "soft AI handoff offer", next: "end" },
+];
+
+// ============ Render pipeline ============
+const pl = document.getElementById('pipeline');
+let html = '';
+STAGES.forEach((s, i) => {
+  html += `<div class="stage" data-idx="${i}">
+    <span class="stage-num">${s.num}</span>
+    <span class="stage-name">${s.name}</span>
+    <span class="stage-desc">${s.desc}</span>
+  </div>`;
+  if (i < STAGES.length - 1) {
+    html += `<div class="arrow">
+      <svg viewBox="0 0 60 40"><path d="M 4 20 L 50 20" marker-end="url(#arrowhead)" stroke-dasharray="3 3"/></svg>
+    </div>`;
+  }
+});
+pl.innerHTML = html;
+
+// ============ Detail panel ============
+const dpContent = document.getElementById('dp-content');
+const dpIllu = document.querySelector('#detail-panel .dp-illustration');
+
+function showStage(i) {
+  const s = STAGES[i];
+  dpIllu.textContent = s.num;
+  dpIllu.dataset.num = "№ " + String(i+1).padStart(2,'0');
+  dpContent.innerHTML = `
+    <h3>${s.name}</h3>
+    <div class="meta">
+      <span class="dp-chip">${s.impl.split('::').pop().trim()}</span>
+      <span class="dp-chip">out → ${s.out.split(' ')[0]}</span>
+      <span class="dp-chip">next → ${s.next}</span>
+    </div>
+    <div class="dp-active-line">${s.desc}</div>
+    <ul class="dp-list">
+      <li><strong>Implementation</strong>: <code>${s.impl}</code></li>
+      <li><strong>State update</strong>: ${s.out}</li>
+      <li><strong>Edge</strong>: → ${s.next}</li>
+    </ul>
+  `;
+  document.querySelectorAll('.stage').forEach(el => el.classList.remove('active'));
+  document.querySelectorAll('.stage')[i].classList.add('active');
+}
+
+// Bind stage clicks
+document.querySelectorAll('.stage').forEach((el, i) => {
+  el.addEventListener('click', () => showStage(i));
+});
+showStage(0);
+
+// ============ Mode tabs ============
+document.querySelectorAll('.mode-tab').forEach(tab => {
+  tab.addEventListener('click', () => {
+    document.querySelectorAll('.mode-tab').forEach(t => t.classList.remove('active'));
+    document.querySelectorAll('.mode-panel').forEach(p => p.classList.remove('active'));
+    tab.classList.add('active');
+    document.getElementById('mode-' + tab.dataset.mode).classList.add('active');
+  });
+});
+
+// ============ wf-row click — toggle active ============
+document.querySelectorAll('.wf-row').forEach(row => {
+  row.addEventListener('click', () => {
+    document.querySelectorAll('.wf-row').forEach(r => r.classList.remove('wf-active'));
+    row.classList.add('wf-active');
+  });
+});
+</script>
+</body>
+</html>
