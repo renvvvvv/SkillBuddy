@@ -63,6 +63,105 @@ def _db():
     return conn
 
 
+def _ensure_tickets_table():
+    """确保工单表存在"""
+    conn = _db()
+    conn.execute("""
+        CREATE TABLE IF NOT EXISTS tickets (
+            ticket_id    TEXT PRIMARY KEY,
+            user_id      TEXT NOT NULL,
+            question     TEXT,
+            reason       TEXT,
+            ai_summary   TEXT,
+            messages     TEXT,
+            emotion      TEXT,
+            risk_level   TEXT,
+            status       TEXT DEFAULT 'pending',
+            assigned_to  TEXT,
+            created_at   REAL,
+            updated_at   REAL
+        )
+    """)
+    conn.execute("CREATE INDEX IF NOT EXISTS idx_tickets_user ON tickets(user_id, created_at DESC)")
+    conn.commit()
+    conn.close()
+
+
+async def _generate_ticket_summary(user_id: str, question: str, reason: str,
+                                    history: list = None, emotion: dict = None) -> str:
+    """
+    AI 生成工单交接摘要（基于对话上下文 + 情绪 + 原因）
+    输出 4 段 markdown 文本
+    """
+    from langchain_openai import ChatOpenAI
+    from langchain_core.messages import SystemMessage, HumanMessage
+    from config.settings import LLM_BASE_URL, LLM_API_KEY, LLM_MODEL
+    import re as _re
+    def _strip_thinking(s):
+        if not s: return s
+        s = _re.sub(r"<think\b[^>]*>.*?</think\s*>", "", s, flags=_re.DOTALL | _re.IGNORECASE)
+        s = _re.sub(r"<thinking\b[^>]*>.*?</thinking\s*>", "", s, flags=_re.DOTALL | _re.IGNORECASE)
+        s = _re.sub(r"<\|thinking\|>.*?<\|/thinking\|>", "", s, flags=_re.DOTALL)
+        s = _re.sub(r"<reasoning\b[^>]*>.*?</reasoning\s*>", "", s, flags=_re.DOTALL | _re.IGNORECASE)
+        return s.strip()
+
+    # 拼接历史
+    hist_lines = []
+    if history:
+        for h in history[-12:]:
+            role = "客户" if h.get("role") == "user" else "SkillBuddy"
+            text = (h.get("text", "") or "").strip()
+            if text:
+                hist_lines.append(f"{role}: {text[:200]}")
+    hist_text = "\n".join(hist_lines) if hist_lines else "(无历史对话)"
+
+    emo = emotion or {}
+    emo_label = emo.get("emotion", "neutral")
+    risk = emo.get("risk_level", "low")
+    conf = emo.get("confidence", 0.5)
+
+    if not LLM_API_KEY or LLM_API_KEY == "test-key":
+        return _fallback_summary(question, emo_label, risk, hist_text)
+
+    sys = SystemMessage(content=(
+        "你是 SkillBuddy 的'工单摘要生成器'。"
+        "请基于客户与 SkillBuddy 的对话上下文，为即将接管的人工坐席生成 4 段简洁交接摘要（markdown 格式）：\n"
+        "1. **客户诉求** — 一句话总结客户的核心问题\n"
+        "2. **情绪状态** — 当前客户情绪 + 风险等级\n"
+        "3. **已尝试方案** — SkillBuddy 给过哪些回答/步骤\n"
+        "4. **建议处理** — 人工坐席接手时建议做什么（1-2 条要点）\n"
+        "总字数控制在 200 字以内，语气专业克制。"
+    ))
+    user = HumanMessage(content=(
+        f"客户ID: {user_id}\n"
+        f"触发原因: {reason}\n"
+        f"客户最新消息: {question}\n"
+        f"情绪: {emo_label} (conf={conf:.2f}, risk={risk})\n"
+        f"\n--- 对话历史 ---\n{hist_text}\n\n"
+        f"请生成交接摘要："
+    ))
+
+    try:
+        llm = ChatOpenAI(model=LLM_MODEL, api_key=LLM_API_KEY, base_url=LLM_BASE_URL, temperature=0.5, timeout=20)
+        out = await llm.ainvoke([sys, user])
+        raw = out.content if isinstance(out.content, str) else str(out.content)
+        return _strip_thinking(raw)[:600]
+    except Exception as e:
+        logger.warning(f"ticket summary LLM failed: {e}")
+        return _fallback_summary(question, emo_label, risk, hist_text)
+
+
+def _fallback_summary(question: str, emo_label: str, risk: str, hist_text: str) -> str:
+    """LLM 不可用时的兜底摘要"""
+    turns = hist_text.count("\n")
+    return (
+        f"**客户诉求**：{question[:80]}\n\n"
+        f"**情绪状态**：{emo_label}（风险：{risk}）\n\n"
+        f"**已尝试方案**：SkillBuddy 已与客户对话 {turns // 2 + 1} 轮\n\n"
+        f"**建议处理**：请人工坐席优先安抚客户情绪，再确认具体诉求细节。"
+    )
+
+
 # ============ Models ============
 class ChatMsg(BaseModel):
     user_id: str
@@ -140,6 +239,34 @@ def get_user(user_id: str):
     if not lt:
         raise HTTPException(404, "user not found")
     return lt
+
+
+@app.post("/api/users/{user_id}/create")
+def create_user(user_id: str):
+    """
+    新建一个客户档案（独立 thread + long_term entry）
+    - 已存在：返回 409（前端会直接切换）
+    - 不存在：创建空 persona + 空 emotion
+    """
+    import re
+    if not re.match(r"^[a-zA-Z0-9_\-]{1,32}$", user_id):
+        raise HTTPException(400, "invalid user_id (only a-zA-Z0-9_- allowed, 1-32 chars)")
+    lt = get_long_term_memory()
+    existing = lt.get(user_id)
+    if existing and (existing.get("persona") or existing.get("profile") or existing.get("emotion")):
+        raise HTTPException(409, "user already exists")
+    # 默认 persona（recognize_persona 接受 list；给空列表回 fallback）
+    from persona.recognizer import recognize_persona
+    persona = recognize_persona([])
+    # 用 user_id 推断 lang/style
+    if "zh" in user_id.lower() or user_id.isascii() is False:
+        persona["language"] = "zh"
+    else:
+        persona["language"] = persona.get("language", "zh")
+    persona["role"] = persona.get("role", "user")
+    persona["style"] = persona.get("style", "neutral")
+    lt.put_persona(user_id, persona)
+    return {"ok": True, "user_id": user_id, "persona": persona, "created": True}
 
 
 # ============ User History + Summary ============
@@ -413,6 +540,28 @@ async def chat(msg: ChatMsg):
             "reason": "frustrated",
         })
         ticket = json.loads(ticket_raw)
+        # 生成 AI 交接摘要并写入 tickets 表
+        try:
+            _ensure_tickets_table()
+            summary = await _generate_ticket_summary(
+                msg.user_id, msg.text, "frustrated", history=history, emotion=emo
+            )
+            conn = _db()
+            conn.execute(
+                """INSERT OR REPLACE INTO tickets
+                   (ticket_id, user_id, question, reason, ai_summary, messages,
+                    emotion, risk_level, status, created_at, updated_at)
+                   VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)""",
+                (ticket["ticket_id"], msg.user_id, msg.text, "frustrated", summary,
+                 json.dumps(history[-10:], ensure_ascii=False) if history else None,
+                 emo.get("emotion"), emo.get("risk_level"),
+                 time.time(), time.time()),
+            )
+            conn.commit()
+            conn.close()
+            ticket["ai_summary"] = summary
+        except Exception as e:
+            logger.warning(f"save ticket summary failed: {e}")
         reply_text += f"\n\n我已为您创建工单 **{ticket['ticket_id']}**，人工客服会在 5 分钟内联系您。"
 
     # 4) 写 checkpoint（供 /api/users/{uid}/history 读取）
@@ -528,10 +677,32 @@ async def _llm_reply(user_text: str, emotion: str, persona: dict, history: list 
                     msgs.append(AIMessage(content=h.get("text", "")))
         msgs.append(HumanMessage(content=user_text))
         out = await llm.ainvoke(msgs)
-        return out.content if isinstance(out.content, str) else str(out.content)
+        raw = out.content if isinstance(out.content, str) else str(out.content)
+        return _strip_thinking(raw)
     except Exception as e:
         logger.warning(f"LLM call failed: {e}; falling back to template")
         return _generate_reply(user_text, emotion, persona)
+
+
+def _strip_thinking(text: str) -> str:
+    """
+    剥离 MiniMax-M3 / DeepSeek / Claude 等思考型 LLM 的 <think>...</think> 块。
+    支持多种变体：<think>>...</thinking> / <|thinking|> 等。
+    """
+    import re
+    if not text:
+        return text
+    # 1) <think>...</think>（贪婪多行）
+    text = re.sub(r"<think\b[^>]*>.*?</think\s*>", "", text, flags=re.DOTALL | re.IGNORECASE)
+    # 2) <thinking>...</thinking>
+    text = re.sub(r"<thinking\b[^>]*>.*?</thinking\s*>", "", text, flags=re.DOTALL | re.IGNORECASE)
+    # 3) <|thinking|>...<|/thinking|>
+    text = re.sub(r"<\|thinking\|>.*?<\|/thinking\|>", "", text, flags=re.DOTALL)
+    # 4) <reasoning>...</reasoning>
+    text = re.sub(r"<reasoning\b[^>]*>.*?</reasoning\s*>", "", text, flags=re.DOTALL | re.IGNORECASE)
+    # 清掉首尾空白
+    text = text.strip()
+    return text
 
 
 def _generate_reply(text: str, emotion: str, persona: dict) -> str:
@@ -555,41 +726,250 @@ def _generate_reply(text: str, emotion: str, persona: dict) -> str:
     return base + " 这个问题我先记下来，马上为您查找准确答案。"
 
 
+# ============ Emotion 独立 endpoint（供接管模式下调用） ============
+@app.post("/api/emotion")
+async def emotion_only(req: dict):
+    """
+    仅做情绪检测（接管模式下不自动生成 bot 回复）
+    入参：{user_id, text}
+    返回：{emotion, confidence, method, risk_level}
+    """
+    user_id = req.get("user_id", "")
+    text = req.get("text", "")
+    history = _load_recent_history(user_id, limit=5)
+    emo = await detect_emotion_async(text, user_id=user_id, history=history)
+    return {"emotion": emo}
+
+
+# ============ Agent Suggest（AI 给坐席生成建议回复） ============
+@app.post("/api/agent/suggest")
+async def agent_suggest(req: dict):
+    """
+    AI 给坐席生成 3 条建议回复（不直接发给客户）
+    接管模式下：AI 不自动回复，而是给坐席参考。
+    """
+    user_id = req.get("user_id", "")
+    text = req.get("text", "")
+
+    # 拿 persona + history
+    lt = get_long_term_memory().get(user_id) or {}
+    persona = lt.get("persona") or {}
+    history = _load_recent_history(user_id, limit=4)
+
+    # emotion
+    emo = await detect_emotion_async(text, user_id=user_id, history=history)
+    emo_label = emo.get("emotion", "neutral")
+
+    # LLM 生成 3 条建议（不同策略）
+    from langchain_openai import ChatOpenAI
+    from langchain_core.messages import SystemMessage, HumanMessage
+    from config.settings import LLM_BASE_URL, LLM_API_KEY, LLM_MODEL
+
+    if not LLM_API_KEY or LLM_API_KEY == "test-key":
+        return _fallback_suggest(text, emo_label)
+
+    sys = SystemMessage(content=(
+        "你是 SkillBuddy 客服助手的'坐席建议生成器'。"
+        f"用户当前情绪: {emo_label}（{emo.get('risk_level','low')}风险）。"
+        "请生成 3 条供客服坐席参考的回复（不要直接发给客户）："
+        "  1) empathetic — 共情优先，先安抚情绪"
+        "  2) solution — 解决方案优先，直接给出操作步骤"
+        "  3) brief — 简洁直接，1-2 句"
+        "每条不超过 60 字，使用 JSON 数组格式：[{\"strategy\":\"empathetic\",\"text\":\"...\"}]"
+    ))
+    hmsgs = [HumanMessage(content=text)]
+    if history:
+        for h in history[-6:]:
+            if h.get("role") == "user":
+                hmsgs.append(HumanMessage(content=f"客户: {h.get('text','')}"))
+            else:
+                hmsgs.append(HumanMessage(content=f"坐席: {h.get('text','')}"))
+        hmsgs.append(HumanMessage(content=f"客户最新: {text}"))
+
+    try:
+        llm = ChatOpenAI(model=LLM_MODEL, api_key=LLM_API_KEY, base_url=LLM_BASE_URL, temperature=0.7, timeout=20)
+        out = await llm.ainvoke([sys, *hmsgs])
+        content = out.content if isinstance(out.content, str) else str(out.content)
+        # 剥离思考块
+        content = _strip_thinking(content)
+        # 解析 JSON
+        import re
+        match = re.search(r"\[.*?\]", content, re.DOTALL)
+        if match:
+            suggestions = json.loads(match.group(0))
+            # 标准化
+            cleaned = []
+            for s in suggestions:
+                if isinstance(s, dict) and "text" in s:
+                    cleaned.append({
+                        "strategy": s.get("strategy", "brief"),
+                        "text": str(s.get("text", "")).strip()[:200],
+                    })
+            if cleaned:
+                return {"suggestions": cleaned, "emotion": emo_label, "method": "llm"}
+        # JSON 解析失败 — 拆行解析
+        return _parse_text_suggestions(content, emo_label)
+    except Exception as e:
+        logger.warning(f"suggest LLM failed: {e}")
+        return _fallback_suggest(text, emo_label)
+
+
+def _parse_text_suggestions(content: str, emo_label: str) -> dict:
+    """LLM 没返回 JSON 时，从纯文本拆出 3 条建议"""
+    lines = [l.strip() for l in content.split("\n") if l.strip()]
+    strategies = ["empathetic", "solution", "brief"]
+    suggestions = []
+    for i, line in enumerate(lines[:3]):
+        # 去掉前缀 1)/1./- 等
+        cleaned = re.sub(r"^[\d]+[\.\)、]\s*|^[-•]\s*", "", line).strip()
+        # 去掉 strategy 前缀
+        for s in strategies:
+            if cleaned.lower().startswith(f"{s}:"):
+                cleaned = cleaned[len(s)+1:].strip()
+        if cleaned:
+            suggestions.append({"strategy": strategies[i % 3], "text": cleaned[:200]})
+    if not suggestions:
+        return _fallback_suggest("", emo_label)
+    return {"suggestions": suggestions, "emotion": emo_label, "method": "llm-text"}
+
+
+def _fallback_suggest(text: str, emo_label: str) -> dict:
+    """LLM 失败时的兜底建议"""
+    if emo_label == "frustrated":
+        return {"suggestions": [
+            {"strategy": "empathetic", "text": "非常抱歉给您带来困扰，我先帮您详细了解一下情况。"},
+            {"strategy": "solution",   "text": "我已为您创建工单，5 分钟内会有专员联系您。"},
+            {"strategy": "brief",      "text": "请您稍等，我立即为您处理。"},
+        ], "emotion": emo_label, "method": "fallback"}
+    if emo_label == "urgent":
+        return {"suggestions": [
+            {"strategy": "empathetic", "text": "收到，已标记为紧急，正在为您加急处理。"},
+            {"strategy": "solution",   "text": "请提供订单号，我立即为您查询具体进度。"},
+            {"strategy": "brief",      "text": "马上为您处理，请稍候片刻。"},
+        ], "emotion": emo_label, "method": "fallback"}
+    if emo_label == "confused":
+        return {"suggestions": [
+            {"strategy": "empathetic", "text": "我理解您的困惑，我来一步步为您解释清楚。"},
+            {"strategy": "solution",   "text": "您可以尝试以下步骤：1) ... 2) ... 3) ..."},
+            {"strategy": "brief",      "text": "请问您现在遇到的具体是什么情况？"},
+        ], "emotion": emo_label, "method": "fallback"}
+    return {"suggestions": [
+        {"strategy": "empathetic", "text": "您好，请问有什么可以帮您？"},
+        {"strategy": "solution",   "text": "好的，我来为您查询，请稍等。"},
+        {"strategy": "brief",      "text": "收到，我立即为您处理。"},
+    ], "emotion": emo_label, "method": "fallback"}
+
+
 # ============ Agent Console (坐席操作) ============
 @app.post("/api/agent/reply")
 async def agent_reply(req: AgentReply):
     """
     坐席直接接管回复。
-    实现：写 checkpoint（保留坐席话术到历史）+ 让 LLM 给客户一个温和的自动补全回复。
+    接管模式下：AI 不参与自动回复 — 只把坐席原话写入 checkpoint 历史。
     """
-    # 1) 加载长期 persona
-    lt = get_long_term_memory().get(req.user_id) or {}
-    persona = lt.get("persona") or {}
-
-    # 2) LLM 帮坐席补全一句给客户的回应（不阻塞坐席主消息）
-    follow_up = await _llm_reply(
-        user_text=f"坐席已直接回复客户：{req.text}。请给客户一个简短的确认反馈。",
-        emotion="neutral",
-        persona=persona,
-        history=None,
+    # 写 checkpoint：客户看到的就是"坐席接管"消息
+    _save_checkpoint(
+        req.user_id,
+        "admin",
+        f"[坐席接管] {req.text}",
+        req.text,
+        {"emotion": "neutral", "confidence": 0.8, "method": "agent-takeover"},
     )
-
-    # 3) 写 checkpoint：客户看到的是"坐席接管"消息 + SkillBuddy 的友好补全
-    combined = f"{req.text}\n\n{follow_up}"
-    _save_checkpoint(req.user_id, "admin", f"[坐席接管] {req.text}", combined, {"emotion": "neutral", "confidence": 0.8, "method": "agent-takeover"})
-
-    return {"ok": True, "thread_id": req.thread_id, "reply": combined}
+    return {"ok": True, "thread_id": req.thread_id, "reply": req.text}
 
 
 @app.post("/api/agent/escalate/{user_id}")
-def agent_escalate(user_id: str, reason: str = Body("manual", embed=True)):
-    """坐席手动升级工单"""
+async def agent_escalate(user_id: str, reason: str = Body("manual", embed=True)):
+    """坐席手动升级工单（含 AI 交接摘要）"""
     raw = escalate_to_human.invoke({
         "user_id": user_id,
         "question": "坐席手动升级",
         "reason": reason,
     })
-    return json.loads(raw)
+    ticket = json.loads(raw)
+    try:
+        _ensure_tickets_table()
+        history = _load_recent_history(user_id, limit=10)
+        emo = await detect_emotion_async(history[-1]["text"] if history else "", user_id=user_id, history=history[:-1]) if history else {"emotion":"neutral","confidence":0.5,"risk_level":"low"}
+        summary = await _generate_ticket_summary(
+            user_id, "坐席手动升级", reason, history=history, emotion=emo
+        )
+        conn = _db()
+        conn.execute(
+            """INSERT OR REPLACE INTO tickets
+               (ticket_id, user_id, question, reason, ai_summary, messages,
+                emotion, risk_level, status, created_at, updated_at)
+               VALUES (?, ?, ?, ?, ?, ?, ?, ?, 'pending', ?, ?)""",
+            (ticket["ticket_id"], user_id, "坐席手动升级", reason, summary,
+             json.dumps(history, ensure_ascii=False) if history else None,
+             emo.get("emotion"), emo.get("risk_level"),
+             time.time(), time.time()),
+        )
+        conn.commit()
+        conn.close()
+        ticket["ai_summary"] = summary
+    except Exception as e:
+        logger.warning(f"manual escalate save failed: {e}")
+    return ticket
+
+
+# ============ Tickets 列表 + 详情 ============
+@app.get("/api/tickets")
+def list_tickets(user_id: str = None, status: str = None, limit: int = 20):
+    """列出工单（按时间倒序）。可选过滤 user_id / status"""
+    _ensure_tickets_table()
+    conn = _db()
+    sql = "SELECT ticket_id, user_id, question, reason, ai_summary, emotion, risk_level, status, created_at, updated_at FROM tickets"
+    args = []
+    clauses = []
+    if user_id:
+        clauses.append("user_id = ?")
+        args.append(user_id)
+    if status:
+        clauses.append("status = ?")
+        args.append(status)
+    if clauses:
+        sql += " WHERE " + " AND ".join(clauses)
+    sql += " ORDER BY created_at DESC LIMIT ?"
+    args.append(limit)
+    rows = conn.execute(sql, args).fetchall()
+    conn.close()
+    tickets = []
+    for r in rows:
+        t = dict(r)
+        if t.get("created_at"):
+            t["created_ago"] = fmt_age(t["created_at"])
+        tickets.append(t)
+    return {"tickets": tickets, "count": len(tickets)}
+
+
+@app.get("/api/tickets/{ticket_id}")
+def get_ticket(ticket_id: str):
+    """获取工单详情（含完整 messages + ai_summary）"""
+    _ensure_tickets_table()
+    conn = _db()
+    row = conn.execute("SELECT * FROM tickets WHERE ticket_id = ?", (ticket_id,)).fetchone()
+    conn.close()
+    if not row:
+        raise HTTPException(404, "ticket not found")
+    t = dict(row)
+    if t.get("messages"):
+        try:
+            t["messages_parsed"] = json.loads(t["messages"])
+        except Exception:
+            t["messages_parsed"] = []
+    if t.get("created_at"):
+        t["created_ago"] = fmt_age(t["created_at"])
+    return t
+
+
+def fmt_age(ts):
+    if not ts: return "—"
+    sec = time.time() - ts
+    if sec < 60: return f"{int(sec)}s"
+    if sec < 3600: return f"{int(sec/60)}m"
+    if sec < 86400: return f"{int(sec/3600)}h"
+    return f"{int(sec/86400)}d"
 
 
 @app.post("/api/agent/auto/{user_id}")

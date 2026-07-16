@@ -7,6 +7,9 @@
 <link rel="preconnect" href="https://fonts.gstatic.com" crossorigin>
 <link href="https://fonts.googleapis.com/css2?family=Inter:wght@300;400;450;500;600;700&family=JetBrains+Mono:wght@400;500;600;700&family=Instrument+Serif:ital@0;1&display=swap" rel="stylesheet">
 
+<!-- Markdown rendering (marked.js, ~30KB, Apache 2.0) -->
+<script src="https://cdn.jsdelivr.net/npm/marked@12.0.0/marked.min.js"></script>
+
 <style>
 /* ============================================================
    DESIGN TOKENS — Linear-inspired precision engineering
@@ -407,6 +410,86 @@ body.dragging * { cursor: col-resize !important; }
   font-size: 12px;
 }
 
+/* ===== Markdown rendering (chat bubbles + agt bubbles) ===== */
+.md h1, .md h2, .md h3, .md h4 {
+  margin: 8px 0 6px;
+  font-weight: 600;
+  color: var(--text-1);
+  letter-spacing: -0.01em;
+  line-height: 1.3;
+}
+.md h1 { font-size: 16px; border-bottom: 1px solid var(--line); padding-bottom: 4px; }
+.md h2 { font-size: 14px; color: var(--ac-1); }
+.md h3 { font-size: 13px; }
+.md h4 { font-size: 12px; color: var(--text-2); }
+.md p { margin: 0 0 6px; line-height: 1.55; }
+.md p:last-child { margin-bottom: 0; }
+.md strong { color: var(--text-1); font-weight: 600; }
+.md em { color: var(--text-2); font-style: italic; }
+.md ul, .md ol { margin: 4px 0 6px; padding-left: 20px; }
+.md li { margin: 2px 0; line-height: 1.5; }
+.md li::marker { color: var(--ac-1); }
+.md code {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: rgba(142,142,255,0.12);
+  border: 1px solid rgba(142,142,255,0.2);
+  border-radius: 3px;
+  padding: 1px 5px;
+  color: var(--ac-1);
+}
+.md pre {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  background: var(--bg-0);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  padding: 10px 12px;
+  overflow-x: auto;
+  margin: 6px 0;
+  color: var(--text-2);
+  line-height: 1.45;
+}
+.md pre code {
+  background: transparent;
+  border: none;
+  padding: 0;
+  color: var(--text-2);
+  font-size: 12px;
+}
+.md blockquote {
+  margin: 6px 0;
+  padding: 6px 12px;
+  border-left: 3px solid var(--ac-2);
+  background: rgba(142,142,255,0.06);
+  color: var(--text-2);
+  border-radius: 0 var(--r-sm) var(--r-sm) 0;
+}
+.md blockquote p { margin: 0; }
+.md a {
+  color: var(--ac-1);
+  text-decoration: none;
+  border-bottom: 1px solid rgba(142,142,255,0.3);
+}
+.md a:hover { border-bottom-color: var(--ac-1); }
+.md hr {
+  border: none;
+  border-top: 1px solid var(--line);
+  margin: 8px 0;
+}
+.md table {
+  border-collapse: collapse;
+  margin: 6px 0;
+  font-size: 12px;
+}
+.md th, .md td {
+  border: 1px solid var(--line);
+  padding: 4px 8px;
+  text-align: left;
+}
+.md th { background: var(--bg-3); font-weight: 600; color: var(--text-1); }
+.md td { color: var(--text-2); }
+
 .msg-tags {
   display: flex;
   gap: 6px;
@@ -606,6 +689,169 @@ body.dragging * { cursor: col-resize !important; }
   font-size: 10px;
   color: var(--text-2);
 }
+
+/* ===== User Switcher ===== */
+.user-switcher { position: relative; display: flex; align-items: center; gap: 8px; }
+.user-pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 7px;
+  padding: 3px 9px 3px 4px;
+  background: var(--bg-3);
+  border: 1px solid var(--line-2);
+  border-radius: 999px;
+  color: var(--text-1);
+  font-size: 11.5px;
+  font-weight: 500;
+  font-family: var(--font-sans);
+  transition: all 0.15s var(--ease);
+  cursor: pointer;
+}
+.user-pill:hover { border-color: var(--ac-2); background: var(--ac-glow); }
+.user-pill.open { border-color: var(--ac-2); }
+.user-pill .av {
+  width: 18px; height: 18px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--ac-1), var(--cyan));
+  display: flex; align-items: center; justify-content: center;
+  font-size: 9px;
+  font-weight: 700;
+  color: var(--bg-0);
+}
+.user-pill .uid { font-family: var(--font-mono); font-size: 11px; }
+.user-pill .caret {
+  color: var(--text-4);
+  font-size: 10px;
+  transition: transform 0.15s var(--ease);
+}
+.user-pill.open .caret { transform: rotate(180deg); color: var(--ac-1); }
+.user-pill .risk-dot {
+  width: 6px; height: 6px;
+  border-radius: 50%;
+  background: var(--text-4);
+}
+.user-pill .risk-dot.high { background: var(--red); box-shadow: 0 0 6px var(--red); }
+.user-pill .risk-dot.warn { background: var(--amber); box-shadow: 0 0 6px var(--amber); }
+.user-pill .risk-dot.ok   { background: var(--green); }
+
+.user-menu {
+  position: absolute;
+  top: calc(100% + 6px);
+  left: 0;
+  width: 280px;
+  background: var(--bg-3);
+  border: 1px solid var(--line-3);
+  border-radius: var(--r-lg);
+  box-shadow: 0 12px 40px rgba(0,0,0,0.5);
+  z-index: 100;
+  display: none;
+  overflow: hidden;
+}
+.user-menu.open { display: block; animation: msg-in 0.15s var(--ease-out); }
+.user-menu .um-head {
+  padding: 8px 12px;
+  border-bottom: 1px solid var(--line);
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  background: var(--bg-2);
+}
+.user-menu .um-list {
+  max-height: 260px;
+  overflow-y: auto;
+}
+.user-menu .um-item {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 9px 12px;
+  cursor: pointer;
+  border-bottom: 1px solid var(--line);
+  transition: background 0.12s var(--ease);
+}
+.user-menu .um-item:last-child { border-bottom: none; }
+.user-menu .um-item:hover { background: var(--bg-4); }
+.user-menu .um-item.active {
+  background: var(--ac-glow);
+  border-left: 2px solid var(--ac-1);
+  padding-left: 10px;
+}
+.user-menu .um-item .um-av {
+  width: 24px; height: 24px;
+  border-radius: 50%;
+  background: var(--bg-2);
+  display: flex; align-items: center; justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  color: var(--text-2);
+  border: 1px solid var(--line-2);
+}
+.user-menu .um-item .um-info {
+  flex: 1;
+  min-width: 0;
+}
+.user-menu .um-item .um-uid {
+  font-family: var(--font-mono);
+  font-size: 12px;
+  color: var(--text-1);
+  font-weight: 500;
+  margin-bottom: 1px;
+}
+.user-menu .um-item .um-meta {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-3);
+  display: flex;
+  gap: 8px;
+}
+.user-menu .um-item .um-emo {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 600;
+  padding: 1px 5px;
+  border-radius: 3px;
+}
+.um-emo.frustrated { color: var(--red);   background: rgba(235,87,87,0.12); }
+.um-emo.urgent     { color: var(--amber); background: rgba(247,201,72,0.12); }
+.um-emo.confused   { color: var(--cyan);  background: rgba(86,220,186,0.12); }
+.um-emo.happy      { color: var(--green); background: rgba(76,183,130,0.12); }
+.um-emo.neutral    { color: var(--text-3); background: rgba(122,130,144,0.12); }
+.user-menu .um-foot {
+  display: flex;
+  gap: 6px;
+  padding: 10px 12px;
+  background: var(--bg-2);
+  border-top: 1px solid var(--line);
+}
+.user-menu .um-foot input {
+  flex: 1;
+  background: var(--bg-1);
+  border: 1px solid var(--line-2);
+  border-radius: var(--r-sm);
+  padding: 6px 9px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-1);
+  outline: none;
+}
+.user-menu .um-foot input:focus { border-color: var(--ac-2); }
+.um-new-btn {
+  background: var(--ac-2);
+  color: #fff;
+  border: none;
+  padding: 6px 12px;
+  border-radius: var(--r-sm);
+  font-size: 11px;
+  font-weight: 500;
+  cursor: pointer;
+  transition: background 0.12s var(--ease);
+}
+.um-new-btn:hover { background: var(--ac-1); }
 
 /* Body: profile + chat */
 .agt-body {
@@ -953,6 +1199,209 @@ body.dragging * { cursor: col-resize !important; }
   font-size: 11px;
 }
 
+/* ===== AI Ticket Summary Card ===== */
+.ticket-card {
+  background: linear-gradient(135deg, rgba(142,142,255,0.08), rgba(232,121,249,0.04));
+  border: 1px solid rgba(142,142,255,0.3);
+  border-radius: var(--r-lg);
+  padding: 12px;
+  margin-bottom: 10px;
+  position: relative;
+  overflow: hidden;
+}
+.ticket-card::before {
+  content: "";
+  position: absolute;
+  top: -50%; right: -50%;
+  width: 200px; height: 200px;
+  background: radial-gradient(circle, var(--ac-glow), transparent 70%);
+  pointer-events: none;
+}
+.ticket-head {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  margin-bottom: 6px;
+  position: relative;
+}
+.ticket-head .h {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--ac-1);
+  font-weight: 600;
+}
+.ticket-id {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-3);
+  letter-spacing: 0.04em;
+}
+.ticket-meta {
+  display: flex;
+  gap: 6px;
+  margin-bottom: 10px;
+  flex-wrap: wrap;
+  position: relative;
+}
+.ticket-emo, .ticket-risk, .ticket-ago {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 600;
+  padding: 2px 7px;
+  border-radius: 3px;
+}
+.ticket-emo.frustrated { color: var(--red);   background: rgba(235,87,87,0.12); }
+.ticket-emo.urgent     { color: var(--amber); background: rgba(247,201,72,0.12); }
+.ticket-emo.confused   { color: var(--cyan);  background: rgba(86,220,186,0.12); }
+.ticket-emo.happy      { color: var(--green); background: rgba(76,183,130,0.12); }
+.ticket-emo.neutral    { color: var(--text-3); background: rgba(122,130,144,0.12); }
+.ticket-risk.high   { color: var(--red);   background: rgba(235,87,87,0.12); }
+.ticket-risk.medium { color: var(--amber); background: rgba(247,201,72,0.12); }
+.ticket-risk.low    { color: var(--green); background: rgba(76,183,130,0.12); }
+.ticket-ago { color: var(--text-3); background: var(--bg-1); border: 1px solid var(--line); }
+.ticket-summary {
+  position: relative;
+  font-size: 12px;
+  line-height: 1.6;
+  color: var(--text-1);
+  max-height: 240px;
+  overflow-y: auto;
+}
+.ticket-summary strong { color: var(--ac-1); font-weight: 600; }
+.ticket-detail-btn {
+  position: relative;
+  margin-top: 10px;
+  width: 100%;
+  background: transparent;
+  border: 1px solid rgba(142,142,255,0.3);
+  color: var(--ac-1);
+  padding: 7px;
+  border-radius: var(--r-sm);
+  font-family: var(--font-mono);
+  font-size: 11px;
+  cursor: pointer;
+  transition: all 0.15s var(--ease);
+}
+.ticket-detail-btn:hover {
+  background: var(--ac-glow);
+  border-color: var(--ac-2);
+}
+
+/* ===== Ticket Detail Modal ===== */
+.modal-overlay {
+  position: fixed;
+  inset: 0;
+  background: rgba(0,0,0,0.7);
+  backdrop-filter: blur(8px);
+  z-index: 1000;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  padding: 40px;
+  animation: msg-in 0.2s var(--ease-out);
+}
+.modal-card {
+  background: var(--bg-2);
+  border: 1px solid var(--line-3);
+  border-radius: var(--r-xl);
+  width: 720px;
+  max-width: 100%;
+  max-height: 80vh;
+  display: flex;
+  flex-direction: column;
+  box-shadow: 0 24px 60px rgba(0,0,0,0.6);
+  overflow: hidden;
+}
+.modal-head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding: 16px 20px;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg-3);
+}
+.modal-title {
+  font-family: var(--font-mono);
+  font-size: 14px;
+  font-weight: 600;
+  color: var(--text-1);
+}
+.modal-sub {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-3);
+  margin-top: 2px;
+}
+.modal-close {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--text-3);
+  width: 28px;
+  height: 28px;
+  border-radius: var(--r-sm);
+  cursor: pointer;
+  font-size: 13px;
+  transition: all 0.15s var(--ease);
+}
+.modal-close:hover { color: var(--red); border-color: var(--red); }
+.modal-body {
+  flex: 1;
+  overflow-y: auto;
+  padding: 16px 20px;
+}
+.modal-section { margin-bottom: 20px; }
+.modal-section:last-child { margin-bottom: 0; }
+.modal-section-h {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
+  color: var(--text-3);
+  margin-bottom: 10px;
+  padding-bottom: 6px;
+  border-bottom: 1px solid var(--line);
+}
+.modal-section-body {
+  font-size: 12.5px;
+  line-height: 1.6;
+  color: var(--text-1);
+}
+.modal-empty {
+  text-align: center;
+  padding: 20px;
+  color: var(--text-4);
+  font-family: var(--font-mono);
+  font-size: 11px;
+}
+.modal-messages {
+  max-height: 360px;
+  overflow-y: auto;
+  display: flex;
+  flex-direction: column;
+  gap: 8px;
+}
+.modal-msg {
+  padding: 8px 12px;
+  border-radius: var(--r-sm);
+  font-size: 12px;
+  line-height: 1.5;
+}
+.modal-msg.user { background: var(--bg-1); border-left: 2px solid var(--cyan); }
+.modal-msg.bot  { background: var(--bg-1); border-left: 2px solid var(--ac-1); }
+.modal-msg-head {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-3);
+  letter-spacing: 0.08em;
+  text-transform: uppercase;
+  margin-bottom: 2px;
+}
+.modal-msg-body { color: var(--text-2); white-space: pre-wrap; }
+
 /* Section heading */
 .agt-section-h {
   font-family: var(--font-mono);
@@ -1126,6 +1575,121 @@ body.dragging * { cursor: col-resize !important; }
   display: flex;
   gap: 6px;
   flex-wrap: wrap;
+}
+
+/* ===== AI 建议回复 ===== */
+.agt-suggestions {
+  border-top: 1px solid var(--line);
+  background: linear-gradient(180deg, rgba(142,142,255,0.06), transparent);
+  padding: 10px 14px 12px;
+  flex-shrink: 0;
+  max-height: 200px;
+  overflow-y: auto;
+}
+.sug-head {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  margin-bottom: 8px;
+}
+.sug-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  padding: 2px 8px;
+  background: var(--ac-glow);
+  border: 1px solid rgba(142,142,255,0.3);
+  border-radius: 999px;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  font-weight: 600;
+  color: var(--ac-1);
+}
+.sug-hint {
+  font-family: var(--font-mono);
+  font-size: 10px;
+  color: var(--text-3);
+  flex: 1;
+}
+.sug-refresh {
+  background: transparent;
+  border: 1px solid var(--line);
+  color: var(--text-3);
+  width: 24px;
+  height: 24px;
+  border-radius: var(--r-sm);
+  font-size: 13px;
+  cursor: pointer;
+  transition: all 0.15s var(--ease);
+}
+.sug-refresh:hover { border-color: var(--ac-2); color: var(--ac-1); }
+.sug-list {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+.sug-item {
+  display: flex;
+  gap: 8px;
+  align-items: flex-start;
+  padding: 8px 10px;
+  background: var(--bg-2);
+  border: 1px solid var(--line);
+  border-radius: var(--r-md);
+  cursor: pointer;
+  transition: all 0.15s var(--ease);
+  animation: msg-in 0.2s var(--ease-out) both;
+}
+.sug-item:hover {
+  background: var(--bg-3);
+  border-color: var(--ac-2);
+  transform: translateX(2px);
+}
+.sug-item .sug-num {
+  width: 18px;
+  height: 18px;
+  border-radius: 50%;
+  background: var(--ac-glow);
+  color: var(--ac-1);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--font-mono);
+  font-size: 10px;
+  font-weight: 700;
+  flex-shrink: 0;
+  margin-top: 1px;
+}
+.sug-item .sug-text {
+  flex: 1;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--text-1);
+}
+.sug-item .sug-strategy {
+  font-family: var(--font-mono);
+  font-size: 9px;
+  letter-spacing: 0.1em;
+  text-transform: uppercase;
+  padding: 1px 5px;
+  border-radius: 3px;
+  background: var(--bg-1);
+  color: var(--text-3);
+  flex-shrink: 0;
+  margin-top: 1px;
+  font-weight: 600;
+}
+.sug-item .sug-strategy.empathetic { color: var(--magenta); background: rgba(232,121,249,0.1); }
+.sug-item .sug-strategy.solution   { color: var(--cyan);    background: rgba(86,220,186,0.1); }
+.sug-item .sug-strategy.brief      { color: var(--amber);   background: rgba(247,201,72,0.1); }
+.sug-empty {
+  text-align: center;
+  padding: 12px;
+  font-family: var(--font-mono);
+  font-size: 11px;
+  color: var(--text-4);
 }
 .agt-tpl {
   background: transparent;
@@ -1326,8 +1890,24 @@ body.dragging * { cursor: col-resize !important; }
 
         <!-- Sub bar -->
         <div class="agt-subbar">
-          <div class="crumb">
-            Queue · <b id="subbar-user">alice</b>
+          <div class="crumb user-switcher">
+            <span>Queue ·</span>
+            <button class="user-pill" id="subbar-user-btn">
+              <span class="av" id="subbar-av">A</span>
+              <span class="uid" id="subbar-user">alice</span>
+              <span class="risk-dot" id="subbar-risk"></span>
+              <span class="caret">▾</span>
+            </button>
+            <div class="user-menu" id="user-menu">
+              <div class="um-head">Switch Customer</div>
+              <div class="um-list" id="um-list">
+                <!-- 由 JS 渲染 -->
+              </div>
+              <div class="um-foot">
+                <input type="text" id="new-uid" placeholder="新建客户 id…" maxlength="32" />
+                <button id="new-user-btn" class="um-new-btn">+ 新建</button>
+              </div>
+            </div>
           </div>
           <div class="right">
             <span>接管 <span class="kbd">⌘↵</span></span>
@@ -1399,6 +1979,21 @@ body.dragging * { cursor: col-resize !important; }
                 <div class="history-empty">暂无历史记录</div>
               </div>
             </div>
+
+            <!-- ============ AI TICKET SUMMARY（工单交接摘要） ============ -->
+            <div class="ticket-card" id="ticket-card" style="display:none;">
+              <div class="ticket-head">
+                <span class="h">✦ AI 工单摘要</span>
+                <span class="ticket-id" id="ticket-id-h">—</span>
+              </div>
+              <div class="ticket-meta">
+                <span class="ticket-emo" id="ticket-emo">—</span>
+                <span class="ticket-risk" id="ticket-risk">—</span>
+                <span class="ticket-ago" id="ticket-ago">—</span>
+              </div>
+              <div class="ticket-summary md" id="ticket-summary"></div>
+              <button class="ticket-detail-btn" id="ticket-detail-btn">查看完整对话 →</button>
+            </div>
           </aside>
 
           <!-- Chat column -->
@@ -1409,6 +2004,17 @@ body.dragging * { cursor: col-resize !important; }
                 <div>waiting for incoming messages</div>
               </div>
             </div>
+
+            <!-- AI 建议回复（坐席接管模式下显示） -->
+            <div class="agt-suggestions" id="agt-suggestions" style="display:none;">
+              <div class="sug-head">
+                <span class="sug-tag">✦ AI 建议</span>
+                <span class="sug-hint">点选填入输入框，可直接修改后发送</span>
+                <button class="sug-refresh" id="sug-refresh" title="重新生成建议">⟳</button>
+              </div>
+              <div class="sug-list" id="sug-list"></div>
+            </div>
+
             <div class="agt-input-bar">
               <div class="agt-input-row">
                 <textarea class="agt-input" id="agt-input" rows="1" placeholder="回复 alice…"></textarea>
@@ -1573,7 +2179,52 @@ async function loadHotQs() {
   }
 }
 
+function stripThinking(s) {
+  if (!s) return s;
+  return s
+    .replace(/<think\b[^>]*>[\s\S]*?<\/think\s*>/gi, "")
+    .replace(/<thinking\b[^>]*>[\s\S]*?<\/thinking\s*>/gi, "")
+    .replace(/<\|thinking\|>[\s\S]*?<\|\/thinking\|>/gi, "")
+    .replace(/<reasoning\b[^>]*>[\s\S]*?<\/reasoning\s*>/gi, "")
+    .trim();
+}
+
+// ============ Markdown rendering ============
+function renderMarkdown(text) {
+  if (!text) return "";
+  // 优先使用 marked（CDN 加载）
+  if (typeof marked !== "undefined") {
+    try {
+      // 配置：禁用 mangle/escape、启用 GFM、自动换行
+      if (!marked.__skillbuddyConfigured) {
+        marked.setOptions({
+          breaks: true,           // 单 \n 转 <br>
+          gfm: true,              // GitHub 风格 Markdown
+          pedantic: false,
+          smartypants: false,
+        });
+        // 自定义 link 渲染：新标签打开 + noopener
+        const _renderer = new marked.Renderer();
+        _renderer.link = (href, title, text) => {
+          const safe = (href || "").replace(/"/g, "&quot;");
+          const t = title ? ` title="${title}"` : "";
+          return `<a href="${safe}"${t} target="_blank" rel="noopener noreferrer">${text}</a>`;
+        };
+        marked.use({ renderer: _renderer });
+        marked.__skillbuddyConfigured = true;
+      }
+      return marked.parse(text);
+    } catch (e) {
+      console.warn("marked render failed:", e);
+    }
+  }
+  // fallback：纯文本（pre-wrap）
+  return `<div style="white-space:pre-wrap;">${escape(text)}</div>`;
+}
+
 function appendCustMsg(role, text, tags = []) {
+  // 前端兜底：剥离 MiniMax-M3 thinking 块（即使后端漏了也保证干净）
+  if (role === "bot") text = stripThinking(text);
   const stream = $("cust-stream");
   // remove empty state
   if (stream.querySelector(".empty")) stream.innerHTML = "";
@@ -1586,10 +2237,20 @@ function appendCustMsg(role, text, tags = []) {
     ? `<div class="msg-meta"><span class="role user">You</span><span class="ts">${ts}</span></div>`
     : `<div class="msg-meta"><span class="role bot">SkillBuddy</span><span class="ts">${ts}</span></div>`;
   const tagsHtml = tags.length ? `<div class="msg-tags">${tags.join("")}</div>` : "";
+  // 渲染：user 用纯文本（避免误把用户输入当 markdown）；bot/system 用 markdown
+  let bubbleHtml;
+  if (role === "user") {
+    bubbleHtml = `<div class="msg-bubble">${escape(text)}</div>`;
+  } else if (role === "system") {
+    bubbleHtml = `<div class="msg-bubble">${escape(text)}</div>`;
+  } else {
+    // bot — markdown
+    bubbleHtml = `<div class="msg-bubble md">${renderMarkdown(text)}</div>`;
+  }
   stream.insertAdjacentHTML("beforeend", `
     <div class="msg ${role}">
       ${meta}
-      <div class="msg-bubble">${text}</div>
+      ${bubbleHtml}
       ${tagsHtml}
     </div>
   `);
@@ -1618,6 +2279,39 @@ async function sendCustomerMsg() {
   STATE.msgs.push({role:"user", text});
   updateCustMeta();
 
+  // === 坐席接管模式：AI 不自动回复，只生成建议 ===
+  if (STATE.agentMode) {
+    appendCustMsg("system", "🧑‍💼 坐席正在为您处理，请稍候…");
+    STATE.msgs.push({role:"system", text:"坐席正在为您处理，请稍候…"});
+    // 同步到右栏
+    const ts = timeShort(Date.now()/1000);
+    $("agt-stream").insertAdjacentHTML("beforeend", `
+      <div class="agt-msg user">
+        <div class="av">U</div>
+        <div class="body">
+          <div class="who"><b>${escape(STATE.user)}</b> · ${ts}</div>
+          <div class="bubble">${escape(text)}</div>
+        </div>
+      </div>
+    `);
+    $("agt-stream").scrollTop = $("agt-stream").scrollHeight;
+    // 获取 AI 给坐席的建议回复
+    try {
+      const sug = await api("/agent/suggest", { method: "POST", body: { user_id: STATE.user, text } });
+      renderSuggestions(sug.suggestions || []);
+      // 也触发 emotion 检测（用于 Profile）
+      try {
+        const emo = await api("/emotion", { method: "POST", body: { user_id: STATE.user, text } });
+        if (emo.emotion) updateEmotionDisplay(emo.emotion.emotion, emo.emotion.confidence, emo.emotion.method);
+      } catch {}
+      loadHistory(STATE.user);
+    } catch (e) {
+      toast("获取建议失败：" + e.message, "alert");
+    }
+    return;
+  }
+
+  // === 正常模式：AI 自动回复 ===
   typing();
 
   try {
@@ -1640,9 +2334,10 @@ async function sendCustomerMsg() {
     // also push to agent
     syncAgentStreamFromCustomer(text, data);
     refreshAgent();
-    // refresh summary + history in side panel
+    // refresh summary + history + ticket in side panel
     loadSummary(STATE.user);
     loadHistory(STATE.user);
+    loadLatestTicket(STATE.user);
   } catch (e) {
     appendCustMsg("bot", `网络错误：${e.message}`);
     toast("API 错误：" + e.message, "alert");
@@ -1707,16 +2402,169 @@ async function syncUserData() {
   try {
     const { users } = await api("/users");
     STATE.lastUsers = users;
-    const u = users.find(x => x.user_id === STATE.user) || users[0];
+    renderUserMenu(users);
+    let u = users.find(x => x.user_id === STATE.user);
+    if (!u) u = users[0];
     if (!u) return;
     renderProfile(u);
     STATE.activeUser = u.user_id;
     $("subbar-user").textContent = u.user_id;
+    $("subbar-av").textContent = (u.user_id[0] || "?").toUpperCase();
+    updateSubbarRisk(u.emotion?.emotion);
 
-    // Load summary + history in parallel
-    Promise.all([loadSummary(u.user_id), loadHistory(u.user_id)]).catch(()=>{});
+    // Load summary + history + ticket in parallel
+    Promise.all([loadSummary(u.user_id), loadHistory(u.user_id), loadLatestTicket(u.user_id)]).catch(()=>{});
   } catch (e) {}
 }
+
+function renderUserMenu(users) {
+  const list = $("um-list");
+  if (!list) return;
+  if (!users || users.length === 0) {
+    list.innerHTML = `<div class="um-item" style="color:var(--text-4);cursor:default;justify-content:center;">尚无客户</div>`;
+    return;
+  }
+  list.innerHTML = users.map(u => {
+    const emo = (u.emotion && u.emotion.emotion) || "neutral";
+    const emoIcon = emojiForE(emo);
+    const conf = (u.emotion?.confidence || 0).toFixed(2);
+    const ageStr = u.emotion_age_s != null ? fmtAge(u.emotion_age_s) + " ago" : "—";
+    const activeCls = u.user_id === STATE.activeUser ? "active" : "";
+    return `
+      <div class="um-item ${activeCls}" data-uid="${escape(u.user_id)}">
+        <div class="um-av">${escape((u.user_id[0]||"?").toUpperCase())}</div>
+        <div class="um-info">
+          <div class="um-uid">${escape(u.user_id)}</div>
+          <div class="um-meta">
+            <span class="um-emo ${emo}">${emoIcon} ${emo}</span>
+            <span>·</span>
+            <span>${conf}</span>
+            <span>·</span>
+            <span>${ageStr}</span>
+          </div>
+        </div>
+      </div>
+    `;
+  }).join("");
+  // 点击切换
+  $$(".um-item[data-uid]").forEach(it => {
+    it.addEventListener("click", () => switchCustomer(it.dataset.uid));
+  });
+}
+
+function updateSubbarRisk(emotion) {
+  const dot = $("subbar-risk");
+  if (!dot) return;
+  dot.className = "risk-dot";
+  if (emotion === "frustrated" || emotion === "urgent") dot.classList.add("high");
+  else if (emotion === "confused") dot.classList.add("warn");
+  else if (emotion && emotion !== "neutral") dot.classList.add("ok");
+}
+
+async function switchCustomer(uid) {
+  if (!uid || uid === STATE.user) {
+    closeUserMenu();
+    return;
+  }
+  STATE.user = uid;
+  STATE.activeUser = uid;
+  STATE.thread = `t-${uid}`;
+  STATE.msgs = [];  // 清空客户视角消息
+  STATE.apiLatencies = [];
+  // 关闭菜单
+  closeUserMenu();
+  // 重置客户视角 stream + meta
+  $("cust-stream").innerHTML = `<div class="empty"><div class="ico">✦</div><div>正在加载 ${escape(uid)} 的会话…</div></div>`;
+  $("cust-msgs").textContent = `0 条消息`;
+  $("cust-emotion-display").textContent = `emo —`;
+  $("cust-thread-tag").textContent = STATE.thread;
+  $("agt-stream").innerHTML = `<div class="empty"><div class="ico">◌</div><div>waiting for incoming messages</div></div>`;
+  toast(`已切换到 ${uid}`, "success");
+  // 重新拉取该用户数据（emotion + history + summary + ticket）
+  await Promise.all([refreshAgent(), loadSummary(uid), loadHistory(uid), loadLatestTicket(uid)]);
+  // 拉取该用户历史消息渲染到客户视角
+  await renderCustomerHistory(uid);
+}
+
+async function renderCustomerHistory(uid) {
+  try {
+    const data = await api(`/users/${encodeURIComponent(uid)}/history?limit=20`);
+    const msgs = data.messages || [];
+    STATE.msgs = [];
+    $("cust-stream").innerHTML = "";
+    if (msgs.length === 0) {
+      $("cust-stream").innerHTML = `<div class="empty"><div class="ico">✦</div><div>该客户还没有聊天记录</div></div>`;
+      return;
+    }
+    // 倒序改为正序展示（按时间正序）
+    msgs.reverse().forEach(m => {
+      appendCustMsg(m.role === "user" ? "user" : "bot", m.text);
+      STATE.msgs.push({role: m.role, text: m.text});
+    });
+    $("cust-msgs").textContent = `${STATE.msgs.length} 条消息`;
+  } catch (e) {
+    $("cust-stream").innerHTML = `<div class="empty"><div class="ico">✦</div><div>加载历史失败</div></div>`;
+  }
+}
+
+async function createCustomer(uid) {
+  uid = (uid || "").trim();
+  if (!uid) return;
+  // 简单校验：仅允许字母数字下划线
+  if (!/^[a-zA-Z0-9_-]{1,32}$/.test(uid)) {
+    toast("客户 id 仅支持字母/数字/_/-", "alert");
+    return;
+  }
+  try {
+    // 在 long_term 创建一个空条目
+    const r = await fetch(API + `/users/${encodeURIComponent(uid)}/create`, {
+      method: "POST",
+      headers: {"Content-Type":"application/json"},
+      body: JSON.stringify({}),
+    });
+    if (!r.ok) {
+      // 可能已存在，直接切换
+      if (r.status === 409 || r.status === 400) {
+        toast(`客户 ${uid} 已存在`, "warn");
+        switchCustomer(uid);
+        return;
+      }
+      throw new Error(`${r.status}`);
+    }
+    toast(`已新建客户 ${uid}`, "success");
+    switchCustomer(uid);
+  } catch (e) {
+    toast(`新建失败：${e.message || e}`, "alert");
+  }
+}
+
+function openUserMenu() {
+  $("user-menu").classList.add("open");
+  $("subbar-user-btn").classList.add("open");
+}
+function closeUserMenu() {
+  $("user-menu").classList.remove("open");
+  $("subbar-user-btn").classList.remove("open");
+}
+function toggleUserMenu() {
+  if ($("user-menu").classList.contains("open")) closeUserMenu();
+  else openUserMenu();
+}
+
+// Bind user switcher
+$("subbar-user-btn").addEventListener("click", (e) => { e.stopPropagation(); toggleUserMenu(); });
+$("new-user-btn").addEventListener("click", () => createCustomer($("new-uid").value));
+$("new-uid").addEventListener("keydown", e => {
+  if (e.key === "Enter") createCustomer($("new-uid").value);
+});
+// 点外面关闭菜单
+document.addEventListener("click", (e) => {
+  if (!e.target.closest(".user-switcher")) closeUserMenu();
+});
+// ESC 关闭
+document.addEventListener("keydown", e => {
+  if (e.key === "Escape") closeUserMenu();
+});
 
 async function loadSummary(uid) {
   try {
@@ -1768,6 +2616,82 @@ async function loadHistory(uid) {
   }
 }
 
+// ============ AI 工单摘要 ============
+async function loadLatestTicket(uid) {
+  try {
+    const data = await api(`/tickets?user_id=${encodeURIComponent(uid)}&limit=1`);
+    const tickets = data.tickets || [];
+    const card = $("ticket-card");
+    if (tickets.length === 0) {
+      card.style.display = "none";
+      return;
+    }
+    const t = tickets[0];  // 最新工单
+    card.style.display = "block";
+    $("ticket-id-h").textContent = t.ticket_id;
+    // emotion + risk + ago
+    const emoEl = $("ticket-emo");
+    emoEl.textContent = `${emojiForE(t.emotion || "neutral")} ${t.emotion || "neutral"}`;
+    emoEl.className = "ticket-emo " + (t.emotion || "neutral");
+    const riskEl = $("ticket-risk");
+    riskEl.textContent = `risk · ${t.risk_level || "low"}`;
+    riskEl.className = "ticket-risk " + (t.risk_level || "low");
+    $("ticket-ago").textContent = `${t.created_ago || "—"} ago`;
+    // summary markdown
+    $("ticket-summary").innerHTML = renderMarkdown(t.ai_summary || "_（暂无摘要）_");
+    // 详情按钮
+    const btn = $("ticket-detail-btn");
+    btn.onclick = () => openTicketDetail(t.ticket_id);
+  } catch (e) {
+    $("ticket-card").style.display = "none";
+  }
+}
+
+async function openTicketDetail(ticketId) {
+  try {
+    const t = await api(`/tickets/${encodeURIComponent(ticketId)}`);
+    // 简单弹窗
+    const overlay = document.createElement("div");
+    overlay.className = "modal-overlay";
+    overlay.onclick = (e) => { if (e.target === overlay) overlay.remove(); };
+    const msgsHtml = (t.messages_parsed || []).map(m => {
+      const role = m.role === "user" ? "客户" : "SkillBuddy";
+      const cls = m.role === "user" ? "user" : "bot";
+      return `
+        <div class="modal-msg ${cls}">
+          <div class="modal-msg-head">${role}</div>
+          <div class="modal-msg-body">${escape(m.text || "")}</div>
+        </div>
+      `;
+    }).join("");
+    overlay.innerHTML = `
+      <div class="modal-card">
+        <div class="modal-head">
+          <div>
+            <div class="modal-title">🎫 ${escape(t.ticket_id)}</div>
+            <div class="modal-sub">${escape(t.user_id)} · ${escape(t.emotion || "")} · ${escape(t.risk_level || "")} · ${t.created_ago || "—"} ago</div>
+          </div>
+          <button class="modal-close">✕</button>
+        </div>
+        <div class="modal-body">
+          <div class="modal-section">
+            <div class="modal-section-h">AI 交接摘要</div>
+            <div class="modal-section-body md">${renderMarkdown(t.ai_summary || "_（暂无）_")}</div>
+          </div>
+          <div class="modal-section">
+            <div class="modal-section-h">完整对话（${(t.messages_parsed || []).length} 条）</div>
+            <div class="modal-section-body modal-messages">${msgsHtml || '<div class="modal-empty">暂无</div>'}</div>
+          </div>
+        </div>
+      </div>
+    `;
+    document.body.appendChild(overlay);
+    overlay.querySelector(".modal-close").onclick = () => overlay.remove();
+  } catch (e) {
+    toast("加载工单详情失败：" + e.message, "alert");
+  }
+}
+
 function renderProfile(u) {
   $("p-avatar").textContent = (u.user_id[0] || "?").toUpperCase();
   $("p-name").textContent = u.user_id;
@@ -1800,6 +2724,7 @@ function syncAgentStreamFromCustomer(userText, replyData) {
       </div>
     </div>
   `);
+  const botReply = stripThinking(replyData.reply || "");
   if (replyData.emotion) {
     const e = replyData.emotion.emotion;
     stream.insertAdjacentHTML("beforeend", `
@@ -1807,7 +2732,7 @@ function syncAgentStreamFromCustomer(userText, replyData) {
         <div class="av">B</div>
         <div class="body">
           <div class="who"><b>SkillBuddy</b> · <span style="color:var(--emo-${e})">${emojiForE(e)} ${e}</span> · ${ts}</div>
-          <div class="bubble">${escape(replyData.reply)}</div>
+          <div class="bubble md">${renderMarkdown(botReply)}</div>
         </div>
       </div>
     `);
@@ -1817,7 +2742,7 @@ function syncAgentStreamFromCustomer(userText, replyData) {
         <div class="av">B</div>
         <div class="body">
           <div class="who"><b>SkillBuddy</b> · ${ts}</div>
-          <div class="bubble">${escape(replyData.reply)}</div>
+          <div class="bubble md">${renderMarkdown(botReply)}</div>
         </div>
       </div>
     `);
@@ -1863,7 +2788,15 @@ async function sendAgentMsg() {
 
   try {
     const r = await api(`/agent/reply`, { method: "POST", body: { user_id: STATE.activeUser, thread_id: STATE.thread, text } });
-    if (r.ok) toast("已发送给客户", "success");
+    if (r.ok) {
+      toast("已发送给客户", "success");
+      // 把坐席接管消息同步到左栏（客户视角）：只显示坐席原话 + system 标记
+      appendCustMsg("system", `🧑‍💼 [坐席回复] ${text}`);
+      STATE.msgs.push({role:"system", text:`[坐席回复] ${text}`});
+      $("cust-msgs").textContent = `${STATE.msgs.length} 条消息`;
+      // 同步刷新 Recent History
+      loadHistory(STATE.activeUser);
+    }
     else toast(`失败：${r.error}`, "alert");
   } catch (e) {
     toast(`API 错误：${e.message}`, "alert");
@@ -1884,6 +2817,10 @@ async function sendTemplate(intent) {
       </div>
     `);
     $("agt-stream").scrollTop = $("agt-stream").scrollHeight;
+    // 同步到左栏
+    appendCustMsg("system", `🧑‍💼 [坐席模板 · ${intent}] ${r.reply}`);
+    STATE.msgs.push({role:"system", text:`[坐席模板 · ${intent}] ${r.reply}`});
+    $("cust-msgs").textContent = `${STATE.msgs.length} 条消息`;
     toast(`已发送「${intent}」模板`, "success");
   } catch (e) {
     toast(`失败：${e.message}`, "alert");
@@ -1918,6 +2855,56 @@ function takeover() {
   $("agt-input").focus();
   toast(`已接管 ${STATE.activeUser} 的对话`, "success");
 }
+
+function renderSuggestions(suggestions) {
+  const box = $("agt-suggestions");
+  const list = $("sug-list");
+  if (!box || !list) return;
+  if (!suggestions || suggestions.length === 0) {
+    list.innerHTML = `<div class="sug-empty">暂无建议</div>`;
+    box.style.display = "block";
+    return;
+  }
+  list.innerHTML = suggestions.map((s, i) => {
+    const strat = (s.strategy || "brief").toLowerCase();
+    return `
+      <div class="sug-item" data-text="${escape(s.text)}" data-i="${i}">
+        <div class="sug-num">${i + 1}</div>
+        <div class="sug-text">${escape(s.text)}</div>
+        <div class="sug-strategy ${strat}">${escape(s.strategy || "brief")}</div>
+      </div>
+    `;
+  }).join("");
+  box.style.display = "block";
+  // 点击 → 填入坐席输入框
+  $$(".sug-item").forEach(it => {
+    it.addEventListener("click", () => {
+      $("agt-input").value = it.dataset.text;
+      $("agt-input").focus();
+      toast("已填入建议，可直接修改后发送", "success");
+    });
+  });
+}
+
+async function refreshSuggestions() {
+  // 从右栏 stream 最后一条 human 消息取文本
+  const lastUserMsg = $$("#agt-stream .agt-msg.user .bubble");
+  const text = lastUserMsg.length ? lastUserMsg[lastUserMsg.length - 1].textContent.trim() : "";
+  if (!text) {
+    toast("没有客户消息可生成建议", "warn");
+    return;
+  }
+  try {
+    const sug = await api("/agent/suggest", { method: "POST", body: { user_id: STATE.activeUser, text } });
+    renderSuggestions(sug.suggestions || []);
+  } catch (e) {
+    toast("重新生成失败：" + e.message, "alert");
+  }
+}
+
+// Refresh button binding
+const _sugRefreshBtn = $("sug-refresh");
+if (_sugRefreshBtn) _sugRefreshBtn.addEventListener("click", refreshSuggestions);
 
 // Bind agent actions
 $("agt-send").addEventListener("click", sendAgentMsg);
